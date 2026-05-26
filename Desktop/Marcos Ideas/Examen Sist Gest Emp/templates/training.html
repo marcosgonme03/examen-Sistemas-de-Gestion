@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Parte 2 · Entrenamiento de IA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="page-title">
+        <h1>② Entrenamiento de IA con dataset propio</h1>
+        <p>Pipeline real de adaptación: indexación TF-IDF + recuperación semántica + few-shot prompting (RAG).</p>
+    </div>
+    <span class="page-badge">Parte 2 / 4</span>
+</div>
+
+<div class="grid grid-2">
+    <!-- DEMO ANTES/DESPUÉS -->
+    <div class="card">
+        <h3>Demo: Antes vs Después</h3>
+        <p class="sub">Haz la misma pregunta antes y después de entrenar para evidenciar el diferencial.</p>
+
+        <textarea id="q" placeholder="Ej: ¿Cuál es la política de devoluciones de NeuralOps?"></textarea>
+        <div class="row" style="margin-top:10px">
+            <button class="btn" onclick="ask('antes')">⊘ Preguntar SIN entrenar</button>
+            <button class="btn" id="btn-after" onclick="ask('despues')" disabled>✓ Preguntar CON entrenamiento</button>
+        </div>
+
+        <div class="examples-list" style="margin-top:14px">
+            {% for q in [
+                "¿Cuál es la política de devoluciones de NeuralOps?",
+                "¿Qué incluye el plan Premium?",
+                "¿Cómo se calcula el descuento por volumen?",
+                "¿Cuáles son los horarios de soporte?",
+                "¿NeuralOps integra con SAP?",
+            ] %}
+            <button class="example" onclick="document.getElementById('q').value=this.textContent.trim()">{{ q }}</button>
+            {% endfor %}
+        </div>
+
+        <hr class="div">
+
+        <div id="responses"></div>
+    </div>
+
+    <!-- PANEL ENTRENAMIENTO -->
+    <div class="card">
+        <h3>Pipeline de entrenamiento</h3>
+        <p class="sub">Cargamos un dataset JSON de {{ dataset|length }} pares pregunta/respuesta y los indexamos.</p>
+
+        <div class="row">
+            <button class="btn" onclick="train()" id="train-btn">▶ Entrenar (indexar dataset)</button>
+            <button class="btn ghost" onclick="resetIndex()">⟲ Resetear</button>
+        </div>
+
+        <div id="train-stats" style="margin-top:14px"></div>
+
+        <hr class="div">
+        <strong>Dataset (data/dataset.json):</strong>
+        <pre class="json" id="dataset-view"></pre>
+    </div>
+</div>
+
+<div class="card" style="margin-top:22px">
+    <h3>¿Qué tipo de entrenamiento es éste y por qué es académicamente defendible?</h3>
+    <div class="grid grid-2" style="margin-top:8px">
+        <div>
+            <strong style="color:var(--accent)">Técnica utilizada: Retrieval-Augmented Generation (RAG)</strong>
+            <p style="color:var(--text-soft);font-size:13.5px;margin-top:6px;line-height:1.7">
+                En lugar de fine-tuning real (que requeriría 8-16 GB de GPU y horas de cómputo, no
+                viable en el examen) se aplica una técnica que <strong>en producción usan Notion, Slack, Microsoft Copilot</strong>:
+                vectorizar el conocimiento propio con <strong>TF-IDF</strong>, indexarlo, recuperar los
+                fragmentos relevantes en cada pregunta e inyectarlos como contexto al modelo (few-shot prompting).
+                El modelo "aprende" a responder con tu dominio sin tocar sus pesos.
+            </p>
+        </div>
+        <div>
+            <strong style="color:var(--accent-2)">Alternativas y por qué se descartan</strong>
+            <ul style="color:var(--text-soft);font-size:13.5px;margin-top:6px;padding-left:18px;line-height:1.7">
+                <li><strong>Fine-tuning completo:</strong> caro (GPU 24 GB+), días de cómputo, sobrecoste innecesario para 30 ejemplos.</li>
+                <li><strong>LoRA / QLoRA:</strong> realista, pero requiere CUDA + bibliotecas pesadas (PEFT, bitsandbytes). 1-2 horas.</li>
+                <li><strong>Embeddings densos (sentence-transformers):</strong> mejor calidad que TF-IDF, pero añade dependencias.
+                    En clase, TF-IDF demuestra el concepto de forma transparente y reproducible.</li>
+                <li><strong>Instruction tuning manual:</strong> sólo cambia el system prompt; no es realmente entrenamiento.</li>
+            </ul>
+        </div>
+    </div>
+
+    <hr class="div">
+
+    <strong>Pipeline interno (lo que ocurre al pulsar "Entrenar"):</strong>
+    <ol style="margin-top:6px;color:var(--text-soft);font-size:13.5px;padding-left:20px;line-height:1.8">
+        <li>Cargamos <span class="kbd">data/dataset.json</span> con N pares <em>pregunta → respuesta</em>.</li>
+        <li>Tokenizamos cada pregunta (regex sobre minúsculas + tildes españolas).</li>
+        <li>Calculamos <strong>TF (term frequency)</strong> por documento y <strong>IDF (inverse document frequency)</strong> global.</li>
+        <li>En cada nueva pregunta del usuario: cosine-like scoring sobre el corpus → top-K documentos.</li>
+        <li>Inyectamos los top-K como contexto al modelo con un system prompt específico.</li>
+        <li>El modelo responde fundamentado en TUS datos, no en su conocimiento general.</li>
+    </ol>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const DATASET = {{ dataset|tojson }};
+let trained = {{ 'true' if trained else 'false' }};
+
+document.getElementById("dataset-view").innerHTML = syntaxJSON(DATASET);
+if (trained) document.getElementById("btn-after").disabled = false;
+
+async function train() {
+    const btn = document.getElementById("train-btn");
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Indexando…';
+    const r = await fetch("/api/training/train", {method:"POST"});
+    const d = await r.json();
+    btn.disabled = false; btn.textContent = "▶ Reentrenar";
+    trained = true;
+    document.getElementById("btn-after").disabled = false;
+    document.getElementById("train-stats").innerHTML = `
+        <div class="pipeline-step s3">
+            <h4><span class="step-num">✓</span> Entrenamiento completado</h4>
+            <div class="row" style="gap:30px;margin-top:8px">
+                <div class="metric"><span class="v">${d.documentos_indexados}</span><span class="u">documentos</span></div>
+                <div class="metric"><span class="v">${d.tokens_unicos}</span><span class="u">tokens únicos</span></div>
+                <div class="metric"><span class="v">${d.tiempo_ms}</span><span class="u">ms</span></div>
+            </div>
+            <div style="color:var(--text-dim);font-size:12px;margin-top:8px">Método: ${d.metodo}</div>
+        </div>`;
+    refreshStatus();
+}
+
+async function resetIndex() {
+    await fetch("/api/training/reset", {method:"POST"});
+    trained = false;
+    document.getElementById("btn-after").disabled = true;
+    document.getElementById("train-stats").innerHTML = '';
+    document.getElementById("responses").innerHTML = '';
+    refreshStatus();
+}
+
+async function ask(fase) {
+    const pregunta = document.getElementById("q").value.trim();
+    if (!pregunta) return;
+    const box = document.getElementById("responses");
+    const card = document.createElement("div");
+    card.className = "pipeline-step " + (fase==="antes" ? "s1" : "s3");
+    card.innerHTML = `<h4>
+        <span class="step-num">${fase==="antes"?"A":"B"}</span>
+        ${fase==="antes" ? "ANTES de entrenar" : "DESPUÉS de entrenar"}
+        <span class="tag" style="margin-left:auto">${pregunta}</span>
+    </h4>
+    <div><span class="spinner"></span> Generando…</div>`;
+    box.prepend(card);
+
+    const r = await fetch("/api/training/ask", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({pregunta, fase}),
+    });
+    const d = await r.json();
+    let ctx = "";
+    if (d.contexto_usado) {
+        ctx = `<div style="margin-top:10px"><strong style="color:var(--accent)">Contexto recuperado:</strong>
+            <pre class="json">${syntaxJSON(d.contexto_usado)}</pre></div>`;
+    }
+    card.innerHTML = `<h4>
+        <span class="step-num">${fase==="antes"?"A":"B"}</span>
+        ${fase==="antes" ? "ANTES de entrenar" : "DESPUÉS de entrenar (RAG)"}
+        <span class="tag" style="margin-left:auto">${d.fuente}</span>
+    </h4>
+    <div style="color:var(--text);white-space:pre-wrap;font-size:14px">${d.respuesta}</div>
+    ${ctx}
+    <div style="color:var(--text-dim);font-size:11px;margin-top:8px">Pregunta original: "${pregunta}" · ${d.ms} ms</div>`;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}NeuralOps · Inicio{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="page-title">
+        <h1>NeuralOps · IA aplicada a Sistemas de Gestión Empresarial</h1>
+        <p>Mini-SaaS unificado que demuestra las 4 competencias clave del examen.
+            Cada sección es independiente y se puede grabar por separado.</p>
+    </div>
+    <span class="page-badge">v1.0 · examen 2T</span>
+</div>
+
+<div class="card" style="margin-bottom:22px">
+    <h3 style="font-size:18px">¿Qué es este proyecto?</h3>
+    <p class="sub" style="font-size:14px;color:var(--text-soft);margin-top:6px">
+        NeuralOps es una aplicación Flask + SQLite que integra cuatro capacidades de IA aplicadas a un ERP/CRM ficticio.
+        Permite ejecutar modelos locales con Ollama, "entrenar" la IA con un dataset propio mediante recuperación semántica
+        (RAG), conectar la IA a las herramientas internas del sistema (concepto MCP), y delegar misiones complejas
+        a un agente autónomo que planifica, ejecuta y reflexiona sobre los resultados. Todo desde una única interfaz.
+    </p>
+</div>
+
+<div class="grid grid-2">
+
+    <a href="/parte1" class="card feature-card">
+        <div class="feature-icon">①</div>
+        <h3>Ollama + Modelos IA</h3>
+        <p class="sub">Chat con modelos locales (Llama 3.1, Mistral, Phi-3, Gemma 2, Qwen 2.5, DeepSeek).
+           Comparativa lado a lado de velocidad y calidad, con justificación técnica.</p>
+        <div class="row tight" style="margin-top:10px">
+            <span class="tag accent">llama3.1:8b</span>
+            <span class="tag">benchmark</span>
+            <span class="tag">tokens/s</span>
+        </div>
+    </a>
+
+    <a href="/parte2" class="card feature-card">
+        <div class="feature-icon">②</div>
+        <h3>Entrenamiento de IA</h3>
+        <p class="sub">Sube un dataset JSON de pares pregunta/respuesta y demuestra el cambio antes/después.
+           Pipeline RAG con TF-IDF: indexación real, no simulada.</p>
+        <div class="row tight" style="margin-top:10px">
+            <span class="tag accent">RAG</span>
+            <span class="tag">TF-IDF</span>
+            <span class="tag">few-shot</span>
+        </div>
+    </a>
+
+    <a href="/parte3" class="card feature-card">
+        <div class="feature-icon">③</div>
+        <h3>MCP · Tool Calling</h3>
+        <p class="sub">Mini-SaaS conectado a la IA. El usuario escribe en lenguaje natural, la IA elige la
+           herramienta correcta, ejecuta sobre la BD y devuelve respuesta humana. <strong>Es el ejercicio clave.</strong></p>
+        <div class="row tight" style="margin-top:10px">
+            <span class="tag accent">MCP</span>
+            <span class="tag">function calling</span>
+            <span class="tag">7 tools</span>
+        </div>
+    </a>
+
+    <a href="/parte4" class="card feature-card">
+        <div class="feature-icon">④</div>
+        <h3>IA Agéntica</h3>
+        <p class="sub">Le encomiendas una misión y el agente planifica, ejecuta tools, evalúa resultados,
+           reintenta en caso de fallo y entrega un informe ejecutivo final. Loop autónomo real.</p>
+        <div class="row tight" style="margin-top:10px">
+            <span class="tag accent">planning</span>
+            <span class="tag">memoria</span>
+            <span class="tag">tool use</span>
+        </div>
+    </a>
+
+</div>
+
+<div class="card" style="margin-top:22px">
+    <h3>Cómo demostrarlo en el examen</h3>
+    <div class="grid grid-2" style="margin-top:12px">
+        <div>
+            <strong style="color:var(--accent)">Para cada parte:</strong>
+            <ol style="margin:8px 0 0 18px;color:var(--text-soft);font-size:13.5px;line-height:1.8">
+                <li>Entra en la sección correspondiente desde el menú lateral.</li>
+                <li>Pulsa el botón de ejemplo o introduce tu propio caso.</li>
+                <li>Captura con OBS los 3 paneles visibles: input, pipeline, respuesta.</li>
+                <li>Comenta en voz alta qué está ocurriendo en cada paso.</li>
+            </ol>
+        </div>
+        <div>
+            <strong style="color:var(--accent-2)">Estado actual:</strong><br>
+            <div style="margin-top:6px;font-size:13px">
+                <div>· Ollama: <span class="tag {{ 'ok' if ollama_ok else 'warn' }}">
+                    {{ 'CONECTADO' if ollama_ok else 'OFFLINE (fallback activo)' }}</span></div>
+                <div style="margin-top:4px">· Base de datos: <span class="tag ok">SQLite operativa</span></div>
+                <div style="margin-top:4px">· Datos sembrados: <span class="tag accent">12 clientes · ~30 facturas · 40 ventas · 6 tickets</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

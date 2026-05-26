@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Código fuente · NeuralOps{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="page-title">
+        <h1>📂 Código fuente</h1>
+        <p>Explora el código de la aplicación sin salir del navegador. Útil para mostrar en el vídeo.</p>
+    </div>
+    <span class="page-badge">{{ lines }} líneas</span>
+</div>
+
+<div class="grid" style="grid-template-columns: 260px 1fr; gap:18px">
+    <div class="card">
+        <h3 style="font-size:13px">Archivos del proyecto</h3>
+        <div class="examples-list" style="margin-top:10px">
+            {% for fname, desc in files %}
+            <a href="?f={{ fname }}" class="example" style="text-decoration:none;display:block;
+                {% if fname == current %}border-color:var(--accent);background:var(--gradient-soft);color:white{% endif %}">
+                <div style="font-family:var(--mono);font-size:12px">{{ fname }}</div>
+                <div style="font-size:11px;color:var(--text-dim);margin-top:2px">{{ desc }}</div>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:14px 20px;border-bottom:1px solid var(--panel-border);
+            display:flex;justify-content:space-between;align-items:center">
+            <strong style="font-family:var(--mono);font-size:13px;color:var(--accent)">{{ current }}</strong>
+            <span class="tag accent">{{ lines }} líneas</span>
+        </div>
+        <pre style="margin:0;padding:18px 20px;overflow:auto;max-height:75vh;
+            font-family:var(--mono);font-size:12.5px;line-height:1.6;color:#d4d4d8;
+            background:rgba(0,0,0,.3);white-space:pre"><code id="code">{{ code }}</code></pre>
+    </div>
+</div>
+{% endblock %}

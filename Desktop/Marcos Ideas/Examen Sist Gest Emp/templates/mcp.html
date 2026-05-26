@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Parte 3 · MCP · Tool Calling{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="page-title">
+        <h1>3 · MCP · Conexion IA <-> Herramientas del SaaS</h1>
+        <p>El usuario habla en lenguaje natural. La IA traduce, ejecuta tools sobre la BD, e interpreta la respuesta.</p>
+    </div>
+    <span class="page-badge">Parte 3 / 4 · Clave</span>
+</div>
+
+<div class="grid grid-2" style="grid-template-columns: 380px 1fr">
+    <div class="card">
+        <h3>Consulta en lenguaje natural</h3>
+        <p class="sub">Escribe lo que quieres saber. La IA mapeara tu intencion a una herramienta.</p>
+
+        <textarea id="user-q" placeholder="Ej: que clientes me deben dinero"></textarea>
+        <div class="row" style="margin-top:10px">
+            <button class="btn" onclick="runQuery()">Ejecutar pipeline</button>
+        </div>
+
+        <hr class="div">
+        <strong>Ejemplos rapidos:</strong>
+        <div class="examples-list" style="margin-top:8px">
+            {% for q in [
+                "Buscame los clientes que no han pagado",
+                "Dame las ventas del ultimo mes",
+                "Quienes son los top 5 clientes",
+                "Analiza los tickets de soporte",
+                "Muestra clientes de Madrid",
+                "Reserva una cita con el cliente 4",
+                "Genera un presupuesto para el cliente 7",
+                "Lista las facturas vencidas",
+            ] %}
+            <button class="example" onclick="setQ(this)">{{ q }}</button>
+            {% endfor %}
+        </div>
+
+        <hr class="div">
+        <strong>Herramientas registradas ({{ tools|length }}):</strong>
+        <div style="margin-top:8px;font-size:12.5px;color:var(--text-soft);line-height:1.7">
+            {% for t in tools %}
+            <div style="margin-bottom:6px">
+                <span class="tag accent">{{ t.name }}</span>
+                <span style="color:var(--text-dim)">{{ t.descripcion }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div>
+        <div class="card">
+            <h3>Pipeline en vivo</h3>
+            <p class="sub">Cada paso es visible: intent -> tool -> datos -> interpretacion.</p>
+            <div class="pipeline" id="pipeline">
+                <div style="color:var(--text-dim);font-size:13px;text-align:center;padding:30px">
+                    Ejecuta una consulta para ver el flujo.
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:18px;background:var(--gradient-soft);border-color:rgba(6,182,212,.25)">
+            <h3>Respuesta final al usuario</h3>
+            <div id="final-answer" style="font-size:15px;color:var(--text);line-height:1.7;min-height:40px;margin-top:8px">
+                <span style="color:var(--text-dim)">--</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top:22px">
+    <h3>Que es MCP y por que es el futuro de la IA empresarial?</h3>
+    <div class="grid grid-2" style="margin-top:8px">
+        <div>
+            <strong style="color:var(--accent)">MCP - Model Context Protocol</strong>
+            <p style="color:var(--text-soft);font-size:13.5px;margin-top:6px;line-height:1.7">
+                Es un <strong>estandar abierto creado por Anthropic en 2024</strong> que define como conectar
+                modelos de IA con herramientas externas (bases de datos, APIs, sistemas internos).
+                Ya lo adoptan OpenAI, Google y Microsoft. En lugar de codificar prompts gigantes, expones
+                al modelo un <strong>catalogo de herramientas</strong> con su esquema, y el modelo decide
+                cual llamar y con que argumentos. Es lo que diferencia un chatbot de un copiloto real.
+            </p>
+        </div>
+        <div>
+            <strong style="color:var(--accent-2)">Flujo de 6 pasos (este SaaS lo implementa):</strong>
+            <ol style="color:var(--text-soft);font-size:13.5px;margin-top:6px;padding-left:18px;line-height:1.8">
+                <li>Usuario escribe en lenguaje natural.</li>
+                <li>La IA detecta intencion (Ollama + reglas como fallback).</li>
+                <li>La IA elige la <strong>tool</strong> y construye los argumentos JSON.</li>
+                <li>El backend ejecuta la herramienta sobre SQLite.</li>
+                <li>El resultado vuelve al modelo como contexto.</li>
+                <li>La IA redacta una respuesta en lenguaje natural.</li>
+            </ol>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function mcpSleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+async function typeWriter(el, text, speed) {
+    speed = speed || 12;
+    el.textContent = "";
+    for (let i = 0; i < text.length; i++) {
+        el.textContent += text[i];
+        if (i % 3 === 0) await mcpSleep(speed);
+    }
+}
+
+function setQ(btn) {
+    document.getElementById("user-q").value = btn.textContent.trim();
+    runQuery();
+}
+
+async function runQuery() {
+    const pregunta = document.getElementById("user-q").value.trim();
+    if (!pregunta) return;
+    const pipeline = document.getElementById("pipeline");
+    const fa = document.getElementById("final-answer");
+    pipeline.innerHTML = '<div style="text-align:center;padding:20px"><span class="spinner"></span> Procesando pipeline...</div>';
+    fa.innerHTML = '<span style="color:var(--text-dim)">Generando respuesta...</span>';
+
+    const r = await fetch("/api/mcp/run", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({pregunta:pregunta}),
+    });
+    const d = await r.json();
+
+    pipeline.innerHTML = "";
+    for (let i = 0; i < d.pasos.length; i++) {
+        const p = d.pasos[i];
+        const step = document.createElement("div");
+        step.className = "pipeline-step s" + (i+1);
+        const detalleHtml = '<pre class="json">' + syntaxJSON(p.detalle) + '</pre>';
+        step.innerHTML =
+            '<h4><span class="step-num">' + p.paso + '</span> ' + p.titulo +
+            (p.ms!==undefined ? '<span class="tag accent" style="margin-left:auto">' + p.ms + ' ms</span>' : '') +
+            '</h4>' + detalleHtml;
+        pipeline.appendChild(step);
+        pipeline.scrollTop = pipeline.scrollHeight;
+        await mcpSleep(700);
+    }
+
+    fa.innerHTML = "";
+    await typeWriter(fa, d.respuesta_final || "--");
+}
+</script>
+{% endblock %}

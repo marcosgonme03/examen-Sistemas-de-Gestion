@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Base de datos · NeuralOps{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="page-title">
+        <h1>🗄️ Base de datos SQLite</h1>
+        <p>Explorador en vivo de las tablas del SaaS. Útil para mostrar al profesor en el vídeo.</p>
+    </div>
+    <span class="page-badge">{{ data|length }} tablas</span>
+</div>
+
+<div class="grid grid-3" style="margin-bottom:20px">
+    {% for tabla, info in data.items() %}
+    <a href="#t-{{ tabla }}" class="card feature-card" style="padding:16px">
+        <div class="metric">
+            <span class="v">{{ info.total }}</span>
+            <span class="u">filas</span>
+        </div>
+        <div style="font-family:var(--mono);color:var(--accent);font-size:13px;margin-top:4px">{{ tabla }}</div>
+    </a>
+    {% endfor %}
+</div>
+
+{% for tabla, info in data.items() %}
+<div class="card" id="t-{{ tabla }}" style="margin-bottom:18px">
+    <h3 style="font-family:var(--mono);color:var(--accent)">{{ tabla }}
+        <span class="tag accent" style="margin-left:8px">{{ info.total }} filas</span>
+    </h3>
+    <p class="sub">Mostrando hasta 50 registros.</p>
+
+    {% if info.filas %}
+    <div style="overflow-x:auto;margin-top:10px">
+        <table class="data">
+            <thead><tr>
+                {% for col in info.columnas %}<th>{{ col }}</th>{% endfor %}
+            </tr></thead>
+            <tbody>
+                {% for row in info.filas %}
+                <tr>
+                    {% for col in info.columnas %}
+                    <td>{{ row[col] if row[col] is not none else '—' }}</td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="color:var(--text-dim)">Sin datos.</p>
+    {% endif %}
+</div>
+{% endfor %}
+{% endblock %}

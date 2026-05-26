@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}NeuralOps · IA en SSGG{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="app">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-logo">N</div>
+            <div>
+                <div class="brand-name">NeuralOps</div>
+                <div class="brand-sub">IA aplicada a SSGG</div>
+            </div>
+        </div>
+
+        <div class="nav-section">Examen</div>
+        <a href="/" class="nav-link {% if request.path=='/' %}active{% endif %}">
+            <span class="ico">⌂</span> Inicio
+        </a>
+        <a href="/parte1" class="nav-link {% if request.path=='/parte1' %}active{% endif %}">
+            <span class="ico">1</span> Ollama + Modelos
+        </a>
+        <a href="/parte2" class="nav-link {% if request.path=='/parte2' %}active{% endif %}">
+            <span class="ico">2</span> Entrenamiento IA
+        </a>
+        <a href="/parte3" class="nav-link {% if request.path=='/parte3' %}active{% endif %}">
+            <span class="ico">3</span> MCP · Tool Calling
+        </a>
+        <a href="/parte4" class="nav-link {% if request.path=='/parte4' %}active{% endif %}">
+            <span class="ico">4</span> IA Agéntica
+        </a>
+
+        <div class="nav-section">Para el vídeo</div>
+        <a href="/codigo" class="nav-link {% if request.path=='/codigo' %}active{% endif %}">
+            <span class="ico">{ }</span> Código fuente
+        </a>
+        <a href="/bd" class="nav-link {% if request.path=='/bd' %}active{% endif %}">
+            <span class="ico">▤</span> Base de datos
+        </a>
+
+        <div class="nav-section">Stack</div>
+        <div style="font-size:12px;color:var(--text-dim);padding:0 6px;line-height:1.7">
+            Python · Flask · SQLite<br>
+            Ollama · llama3.1:8b
+        </div>
+
+        <div class="status-card" id="status-card">
+            <div style="font-weight:600;font-size:12px;letter-spacing:.4px">ESTADO DEL SISTEMA</div>
+            <div class="status-row">
+                <span class="dot pulse" id="ollama-dot"></span>
+                <span id="ollama-text">Comprobando Ollama…</span>
+            </div>
+            <div class="status-row">
+                <span class="dot" id="train-dot"></span>
+                <span id="train-text">Índice RAG no entrenado</span>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main">
+        {% block content %}{% endblock %}
+    </main>
+</div>
+
+<script>
+async function refreshStatus() {
+    try {
+        const r = await fetch("/api/status");
+        const s = await r.json();
+        const od = document.getElementById("ollama-dot");
+        const ot = document.getElementById("ollama-text");
+        const td = document.getElementById("train-dot");
+        const tt = document.getElementById("train-text");
+        if (od) {
+            od.classList.remove("pulse");
+            od.classList.toggle("off", !s.ollama);
+            ot.textContent = s.ollama
+                ? `Ollama conectado (${s.modelos_instalados.length} modelos)`
+                : "Ollama offline (usando fallback)";
+        }
+        if (td) {
+            td.classList.toggle("off", !s.training_index);
+            tt.textContent = s.training_index
+                ? `Índice RAG: ${s.docs_indexados} docs`
+                : "Índice RAG no entrenado";
+        }
+    } catch (e) {}
+}
+refreshStatus();
+setInterval(refreshStatus, 8000);
+
+// Helper para pintar JSON con sintaxis
+function syntaxJSON(obj) {
+    let s = JSON.stringify(obj, null, 2);
+    return s
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/("(\\u[\dA-Fa-f]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+            m => {
+                let cls = "n";
+                if (/^"/.test(m)) cls = /:$/.test(m) ? "k" : "s";
+                else if (/true|false/.test(m)) cls = "b";
+                else if (/null/.test(m)) cls = "b";
+                return `<span class="${cls}">${m}</span>`;
+            });
+}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
